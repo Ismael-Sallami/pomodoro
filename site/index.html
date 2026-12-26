@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pomodoro a tu medida</title>
+<meta name="description" content="Temporizador pomodoro con tiempos modificables, recomendaciones según lo que vayas a estudiar y hora de fin. Gratis y sin registro.">
+<meta name="author" content="Ismael Sallami Moreno">
+<meta name="theme-color" content="#ff7452">
+<link rel="canonical" href="https://ismael-sallami.github.io/pomodoro/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pomodoro a tu medida">
+<meta property="og:description" content="Tiempos modificables, recomendaciones según lo que vayas a estudiar y hora de fin.">
+<meta property="og:url" content="https://ismael-sallami.github.io/pomodoro/">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-tipo="foco">
+<main>
+  <section class="escena" aria-label="Temporizador">
+    <div class="lleno" id="lleno"></div>
+    <div class="ancho">
+      <div class="arriba"><h1>Pomodoro</h1><a href="https://elblogdeismael.github.io/tools/">El blog de Ismael</a></div>
+      <p class="fase" id="fase" aria-live="polite"></p>
+      <p class="reloj" id="reloj" role="timer">25:00</p>
+      <div class="mandos">
+        <button class="grande" id="marcha">Empezar</button>
+        <button data-suma="-5">−5 min</button>
+        <button data-suma="-1">−1</button>
+        <button data-suma="1">+1</button>
+        <button data-suma="5">+5 min</button>
+        <button id="salta">Terminar ya</button>
+        <button id="cero">Reiniciar</button>
+      </div>
+      <label class="tarea"><span>Qué vas a hacer</span><input id="tarea" maxlength="80" autocomplete="off" placeholder="Tema 3, problemas 1 a 4"></label>
+      <div class="aviso" id="aviso" role="status" hidden></div>
+    </div>
+  </section>
+
+  <div class="ancho">
+    <section>
+      <h2 id="acaba"></h2>
+      <ol class="tira" id="tira"></ol>
+      <div class="hueco">
+        <span id="lh">¿Cuánto tiempo tienes?</span>
+        <div class="fila" role="group" aria-labelledby="lh"><button data-horas="1">1 h</button><button data-horas="2">2 h</button><button data-horas="3">3 h</button><button data-horas="4">4 h</button></div>
+        <label>o acabar a las <input type="time" id="hasta"></label>
+      </div>
+      <p class="sub" id="cabe" role="status"></p>
+    </section>
+
+    <div class="dos">
+      <section>
+        <h2>Elige según la tarea</h2>
+        <div id="ritmos"></div>
+        <p class="sub">Son puntos de partida. Al acabar cada bloque te pregunto qué tal y ajusto el siguiente.</p>
+      </section>
+      <section>
+        <h2>Tus tiempos</h2>
+        <div id="campos"></div>
+        <label class="si"><input type="checkbox" id="auto"> Encadenar los tramos sin pulsar nada</label>
+        <label class="si"><input type="checkbox" id="sonido"> Sonido al terminar <button type="button" id="prueba">Probar</button></label>
+        <label class="si"><input type="checkbox" id="avisos"> Notificación al terminar</label>
+        <label class="si"><input type="checkbox" id="pantalla"> Mantener la pantalla encendida</label>
+        <p class="sub">En el móvil, deja la pantalla encendida: con ella bloqueada, el aviso puede no sonar hasta que vuelvas.</p>
+      </section>
+    </div>
+
+    <section>
+      <h2>Lo que llevas</h2>
+      <p id="suma"></p>
+      <ul class="hechos" id="hechos"></ul>
+      <button id="borra" hidden>Borrar historial</button>
+    </section>
+
+    <section class="texto">
+      <h2>¿Hay un tiempo ideal?</h2>
+      <p>No se conoce uno que sirva para todo. El 25/5 viene de la técnica original de Francesco Cirillo. Los tiempos de esta página son orientativos.</p>
+      <ul>
+        <li>Con 87 universitarios, los descansos fijados de antemano mejoraron el ánimo y permitieron avanzar parecido en menos tiempo que descansar a voluntad. <a href="https://pubmed.ncbi.nlm.nih.gov/36859717/">Biwer y otros, 2023</a>.</li>
+        <li>Otro estudio, con 94 universitarios y sesiones de 2 horas, no vio diferencias de productividad ni de cansancio final entre el pomodoro y descansar a voluntad. <a href="https://pubmed.ncbi.nlm.nih.gov/40723645/">Smits y otros, 2025</a>.</li>
+        <li>Una revisión de 22 estudios encontró que las pausas de hasta 10 minutos dan algo más de energía y menos cansancio. Tras tareas muy exigentes puede hacer falta más de 10 minutos. <a href="https://pubmed.ncbi.nlm.nih.gov/36044424/">Albulescu y otros, 2022</a>.</li>
+      </ul>
+      <p>En el descanso, levántate y muévete un poco.</p>
+    </section>
+  </div>
+</main>
+<footer class="ancho">Tus tiempos y tu historial se guardan solo en este navegador. <a href="https://github.com/Ismael-Sallami/pomodoro">Código en GitHub</a></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
