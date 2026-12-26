@@ -1,4 +1,5 @@
 import { INICIAL, LIMITES, RITMOS, acota, limpia, tipo, minutos, tramos, caben, falta, reloj, duracion, ajusta } from "./core.js";
+import { ALARMAS, FONDOS, toca, fondo } from "./sounds.js";
 
 const $ = id => document.getElementById(id);
 const MIN = 60000;
@@ -20,7 +21,9 @@ let cfg, op, run, hechos;
 const nuevo = i => ({ i, dur: minutos(i, cfg) * MIN, queda: minutos(i, cfg) * MIN, fin: null, tocado: false });
 const carga = () => {
   cfg = limpia(lee("cfg", INICIAL));
-  op = { auto: false, sonido: true, avisos: false, pedido: false, pantalla: true, tarea: "", ...lee("op", {}) };
+  op = { auto: false, alarma: "campana", valarma: .7, fondo: "ninguno", vfondo: .4, avisos: false, pedido: false, pantalla: true, tarea: "", ...lee("op", {}) };
+  if (op.sonido === false) op.alarma = "ninguno";
+  delete op.sonido;
   hechos = lee("hechos", []);
   run = lee("run", null);
   if (!run || !Number.isInteger(run.i) || !(run.dur > 0)) run = nuevo(0);
@@ -31,15 +34,15 @@ const sinEmpezar = () => !run.fin && run.dur - run.queda < 5000;
 
 /* Avisos */
 let audio;
-const prepara = () => { try { audio ??= new AudioContext(); audio.resume(); } catch { /* sin audio */ } };
-const suena = () => {
-  if (!audio) return;
-  [0, .28, .56, 1.3, 1.58, 1.86].forEach((t, n) => {
-    const o = audio.createOscillator(), g = audio.createGain(), a = audio.currentTime + t;
-    o.frequency.value = [523.25, 659.25, 783.99][n % 3];
-    g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(.32, a + .02); g.gain.exponentialRampToValueAtTime(.001, a + .6);
-    o.connect(g).connect(audio.destination); o.start(a); o.stop(a + .65);
-  });
+const prepara = () => { try { audio ??= new AudioContext(); if (audio.state !== "running") audio.resume().then(() => pintaFondo()).catch(() => {}); } catch { /* sin audio */ } };
+let sonando = null, ambiente = null, muestraHasta = 0;
+const suena = () => { if (audio) sonando = toca(audio, op.alarma, op.valarma); };
+const corta = () => { if (sonando) { sonando.gain.setTargetAtTime(0, audio.currentTime, .05); sonando = null; } };
+// El fondo suena solo al concentrarse; con el reloj parado, unos segundos de muestra al elegirlo.
+const pintaFondo = () => {
+  const quiero = op.fondo !== "ninguno" && !alarma && ((run.fin && tipo(run.i, cfg) === "foco") || performance.now() < muestraHasta) ? op.fondo : null;
+  if (ambiente && ambiente.id !== quiero) { ambiente.para(); ambiente = null; }
+  if (quiero && !ambiente && audio?.state === "running") ambiente = fondo(audio, quiero, op.vfondo);
 };
 const notifica = async texto => {
   if (!op.avisos || !("Notification" in window) || Notification.permission !== "granted") return;
@@ -72,9 +75,9 @@ const pide = async () => {
 let alarma = null, timbre;
 const icono = document.querySelector('link[rel="icon"]');
 const ROJO = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#d4001f"/><rect x="13" y="6" width="6" height="13" rx="3" fill="#fff"/><circle cx="16" cy="24" r="3.2" fill="#fff"/></svg>');
-const llama = () => { if (op.sonido) suena(); try { navigator.vibrate?.([400, 150, 400]); } catch { /* sin vibración */ } };
+const llama = () => { suena(); try { navigator.vibrate?.([400, 150, 400]); } catch { /* sin vibración */ } };
 const calla = () => {
-  clearInterval(timbre); alarma = null; icono.href = "icon.svg";
+  clearInterval(timbre); alarma = null; icono.href = "icon.svg"; corta();
   if ($("alarma").open) $("alarma").close();
   try { navigator.vibrate?.(0); } catch { /* sin vibración */ }
   navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications?.({ tag: "pomodoro" })).then(l => l?.forEach(n => n.close())).catch(() => {});
@@ -164,7 +167,7 @@ const termina = () => {
   pinta();
 };
 const marcha = () => {
-  prepara();
+  prepara(); muestraHasta = 0;
   if (run.fin) { run.queda = Math.max(1000, queda()); run.fin = null; } else { run.fin = Date.now() + run.queda; if (tipo(run.i, cfg) === "foco") avisa(""); pide(); }
   guarda(); pinta();
 };
@@ -199,6 +202,7 @@ const pulso = () => {
   m.toggleAttribute("hidden", !arde && !m.classList.contains("entera"));
   m.style.setProperty("--o", arde ? 100 * q / tramo : 100);
   pintaMini(p, txt, t);
+  pintaFondo();
   if (alarma) {
     const pasa = "+" + reloj(Date.now() - alarma.t);
     $("apas").textContent = pasa; $("apas").classList.toggle("tres", pasa.length > 6);
@@ -243,7 +247,11 @@ const pinta = () => {
   $("marcha").textContent = run.fin ? "Pausar" : sinEmpezar() ? (t === "foco" ? "Empezar" : "Descansar") : "Seguir";
   $("salta").textContent = t === "foco" ? "Terminar ya" : "Saltar descanso";
   for (const k of Object.keys(CAMPOS)) if (document.activeElement !== $("c-" + k)) $("c-" + k).value = cfg[k];
-  for (const k of ["auto", "sonido", "avisos", "pantalla"]) $(k).checked = op[k];
+  for (const k of ["auto", "avisos", "pantalla"]) $(k).checked = op[k];
+  for (const k of ["alarma", "fondo"]) {
+    document.querySelectorAll("#" + k + "s button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === op[k])));
+    $("v" + k).value = op["v" + k];
+  }
   if (document.activeElement !== $("tarea")) $("tarea").value = op.tarea;
   document.querySelectorAll(".ritmo").forEach(b => b.setAttribute("aria-pressed", String(igual(actual(b.dataset.id)))));
   const hoy = new Date().toDateString(), semana = Date.now() - 7 * 864e5;
@@ -280,7 +288,7 @@ $("salta").onclick = () => {
 };
 $("cero").onclick = () => { const ms = run.dur - queda(), si = apunta(ms, Date.now()); run = nuevo(0); guarda(); avisa(si ? "Sesión a cero. Los " + Math.round(ms / MIN) + " min que llevabas quedan apuntados." : ""); pinta(); };
 $("tarea").oninput = e => { op.tarea = e.target.value; pon("op", op); };
-for (const k of ["auto", "sonido", "pantalla"]) $(k).onchange = e => { op[k] = e.target.checked; prepara(); guarda(); pinta(); };
+for (const k of ["auto", "pantalla"]) $(k).onchange = e => { op[k] = e.target.checked; prepara(); guarda(); pinta(); };
 $("avisos").onchange = async e => {
   op.avisos = e.target.checked;
   if (op.avisos) {
@@ -289,6 +297,11 @@ $("avisos").onchange = async e => {
   }
   guarda(); pinta();
 };
+$("alarmas").append(...ALARMAS.map(([id, n]) => h("button", { "data-id": id, onclick: () => { op.alarma = id; prepara(); corta(); suena(); guarda(); pinta(); } }, n)));
+$("fondos").append(...FONDOS.map(([id, n]) => h("button", { "data-id": id, onclick: () => { op.fondo = id; muestraHasta = run.fin ? 0 : performance.now() + 8000; prepara(); guarda(); pinta(); } }, n)));
+$("valarma").oninput = e => { op.valarma = Number(e.target.value); pon("op", op); };
+$("valarma").onchange = () => { prepara(); corta(); suena(); };
+$("vfondo").oninput = e => { op.vfondo = Number(e.target.value); pon("op", op); prepara(); if (!run.fin) muestraHasta = performance.now() + 4000; ambiente?.volumen(op.vfondo); pulso(); };
 $("prueba").onclick = () => { prepara(); notifica("Así te avisaré al terminar."); alerta({ t: Date.now(), titulo: "¡Tiempo!", texto: "Esto es una prueba. Tu reloj sigue como estaba.", boton: "Entendido" }); pulso(); };
 $("asig").onclick = () => { const sigue = alarma?.sigue; calla(); if (sigue && !run.fin) marcha(); };
 $("apara").onclick = calla;
@@ -334,6 +347,14 @@ addEventListener("storage", e => { if (e.key?.startsWith("pomo-")) { carga(); if
 document.addEventListener("visibilitychange", () => { pantalla(); pulso(); });
 
 carga(); pinta();
+// Tras recargar, el navegador no deja sonar nada hasta que se toca la página.
+if (run.fin && (op.alarma !== "ninguno" || op.fondo !== "ninguno")) {
+  prepara();
+  const texto = "Página recargada. Toca en cualquier sitio para recuperar el sonido.";
+  setTimeout(() => { if (audio?.state !== "running" && !alarma) avisa(texto); }, 400);
+  const toque = () => { prepara(); if ($("aviso").textContent === texto) avisa(""); };
+  for (const x of ["pointerdown", "keydown"]) addEventListener(x, toque, { once: true });
+}
 // El reloj va en un worker: en segundo plano los navegadores frenan los temporizadores de la página.
 try {
   const w = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),250)"], { type: "text/javascript" })));

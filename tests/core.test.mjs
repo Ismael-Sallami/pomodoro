@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { INICIAL, RITMOS, LIMITES, acota, limpia, tipo, tramos, caben, falta, reloj, duracion, ajusta } from "../site/core.js";
 
+import { ALARMAS, FONDOS, muestra } from "../site/sounds.js";
+
 const total = c => tramos(c).reduce((s, x) => s + x.min, 0);
 
 test("la sesión clásica alterna y acaba en un bloque", () => {
@@ -50,4 +52,19 @@ test("los ritmos respetan los límites y los archivos enlazados existen", () => 
   for (const r of RITMOS) for (const k of ["foco", "corto", "largo", "cada"]) assert.equal(acota(k, r[k]), r[k]);
   const html = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
   for (const [, f] of html.matchAll(/(?:src|href)="([\w.-]+)"/g)) assert.ok(existsSync(new URL("../site/" + f, import.meta.url)), f);
+});
+test("los fondos suenan, no saturan y el bucle encaja", () => {
+  const nivel = {};
+  for (const [id] of FONDOS.filter(x => x[0] !== "ninguno")) {
+    const y = muestra(id, 44100);
+    let max = 0, sum = 0, salto = 0;
+    for (let i = 0; i < y.length; i++) { max = Math.max(max, Math.abs(y[i])); sum += y[i] * y[i]; if (i) salto = Math.max(salto, Math.abs(y[i] - y[i - 1])); }
+    nivel[id] = Math.sqrt(sum / y.length);
+    assert.ok(max > .05 && max <= 1 && nivel[id] > .005, id + " " + max + " " + nivel[id]);
+    assert.ok(Math.abs(y[0] - y.at(-1)) <= Math.max(salto, .02), id);
+  }
+  console.log(nivel);
+});
+test("hay opción sin sonido en las dos listas", () => {
+  for (const l of [ALARMAS, FONDOS]) assert.ok(l.some(x => x[0] === "ninguno"));
 });

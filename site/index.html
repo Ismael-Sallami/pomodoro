@@ -65,11 +65,24 @@
         <h2>Tus tiempos</h2>
         <div id="campos"></div>
         <label class="si"><input type="checkbox" id="auto"> Encadenar los tramos sin pulsar nada</label>
-        <label class="si"><input type="checkbox" id="sonido"> Sonido al terminar</label>
         <label class="si"><input type="checkbox" id="avisos"> Notificación al terminar</label>
         <label class="si"><input type="checkbox" id="pantalla"> Mantener la pantalla encendida</label>
-        <button type="button" id="prueba">Probar el aviso</button>
-        <p class="sub" style="margin-top:14px">En el móvil, deja la pantalla encendida: con ella bloqueada, el aviso puede no sonar hasta que vuelvas.</p>
+        <p class="sub">En el móvil, deja la pantalla encendida: con ella bloqueada, el aviso puede no sonar hasta que vuelvas.</p>
+      </section>
+    </div>
+
+    <div class="dos">
+      <section>
+        <h2>Aviso al terminar</h2>
+        <div class="fila" id="alarmas" role="group" aria-label="Sonido del aviso"></div>
+        <label class="vol">Volumen <input type="range" id="valarma" min="0.05" max="1" step="0.05"></label>
+        <button type="button" id="prueba">Probar el aviso completo</button>
+      </section>
+      <section>
+        <h2>Sonido de fondo</h2>
+        <div class="fila" id="fondos" role="group" aria-label="Sonido de fondo"></div>
+        <label class="vol">Volumen <input type="range" id="vfondo" min="0.05" max="1" step="0.05"></label>
+        <p class="sub">Suena mientras te concentras y se para en los descansos y las pausas. Al elegirlo con el reloj parado, oyes una muestra.</p>
       </section>
     </div>
 

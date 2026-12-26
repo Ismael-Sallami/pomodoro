@@ -1,6 +1,6 @@
 // Primero la red y, si no hay, la copia guardada: siempre se ve la última versión y funciona sin conexión.
 const CACHE = "pomodoro";
-const BASE = ["./", "style.css", "app.js", "core.js", "manifest.webmanifest", "icon.svg", "icon-192.png"];
+const BASE = ["./", "style.css", "app.js", "core.js", "sounds.js", "manifest.webmanifest", "icon.svg", "icon-192.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE))); });
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
