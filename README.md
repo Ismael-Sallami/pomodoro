@@ -9,7 +9,8 @@ Temporizador pomodoro con tiempos modificables, recomendaciones según la tarea 
 - **Tiempos a tu gusto:** concentración, descanso, descanso largo, cada cuántos bloques y cuántos bloques. Con el reloj en marcha puedes sumar o quitar minutos.
 - **Recomendaciones:** cinco ritmos según lo que vayas a hacer. Al acabar un bloque te pregunta qué tal y ajusta los siguientes en 5 minutos.
 - **Hora de fin:** dibuja la sesión con sus horas. Di cuánto tiempo tienes, o a qué hora quieres acabar, y calcula los bloques que caben.
-- **Avisos:** sonido, notificación y pantalla encendida.
+- **Aviso que no se escapa:** en el último minuto, una mecha roja recorre el borde de la pantalla. Al acabar salta una alerta a pantalla completa con sonido, vibración y notificación, y cuenta el tiempo que llevas de más. Desde ahí sigues, pides 5 minutos más o la cierras.
+- **Ventana flotante:** el reloj queda por encima de los apuntes (Chrome y Edge de escritorio).
 - **Historial:** los bloques de hoy con su tarea y el total de los últimos 7 días.
 
 Se puede instalar como aplicación y funciona sin conexión. Los tiempos y el historial se guardan solo en tu navegador.

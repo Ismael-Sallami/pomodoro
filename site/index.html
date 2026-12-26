@@ -36,6 +36,7 @@
         <button data-suma="5">+5 min</button>
         <button id="salta">Terminar ya</button>
         <button id="cero">Reiniciar</button>
+        <button id="flota" hidden>Ventana flotante</button>
       </div>
       <label class="tarea"><span>Qué vas a hacer</span><input id="tarea" maxlength="80" autocomplete="off" placeholder="Tema 3, problemas 1 a 4"></label>
       <div class="aviso" id="aviso" role="status" hidden></div>
@@ -64,10 +65,11 @@
         <h2>Tus tiempos</h2>
         <div id="campos"></div>
         <label class="si"><input type="checkbox" id="auto"> Encadenar los tramos sin pulsar nada</label>
-        <label class="si"><input type="checkbox" id="sonido"> Sonido al terminar <button type="button" id="prueba">Probar</button></label>
+        <label class="si"><input type="checkbox" id="sonido"> Sonido al terminar</label>
         <label class="si"><input type="checkbox" id="avisos"> Notificación al terminar</label>
         <label class="si"><input type="checkbox" id="pantalla"> Mantener la pantalla encendida</label>
-        <p class="sub">En el móvil, deja la pantalla encendida: con ella bloqueada, el aviso puede no sonar hasta que vuelvas.</p>
+        <button type="button" id="prueba">Probar el aviso</button>
+        <p class="sub" style="margin-top:14px">En el móvil, deja la pantalla encendida: con ella bloqueada, el aviso puede no sonar hasta que vuelvas.</p>
       </section>
     </div>
 
@@ -90,6 +92,15 @@
     </section>
   </div>
 </main>
+<svg class="mecha" id="mecha" aria-hidden="true" hidden><rect width="100%" height="100%" pathLength="100"/></svg>
+<dialog class="alarma" id="alarma" aria-labelledby="atit">
+  <div>
+    <h2 id="atit"></h2>
+    <p class="pasado" id="apas"></p>
+    <p id="atxt"></p>
+    <div class="abot"><button class="grande" id="asig" autofocus></button><button id="amas">5 min más</button><button id="apara">Cerrar aviso</button></div>
+  </div>
+</dialog>
 <footer class="ancho">Tus tiempos y tu historial se guardan solo en este navegador. <a href="https://github.com/Ismael-Sallami/pomodoro">Código en GitHub</a></footer>
 <script type="module" src="app.js"></script>
 </body>

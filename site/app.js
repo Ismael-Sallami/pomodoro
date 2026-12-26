@@ -20,7 +20,7 @@ let cfg, op, run, hechos;
 const nuevo = i => ({ i, dur: minutos(i, cfg) * MIN, queda: minutos(i, cfg) * MIN, fin: null, tocado: false });
 const carga = () => {
   cfg = limpia(lee("cfg", INICIAL));
-  op = { auto: false, sonido: true, avisos: false, pantalla: true, tarea: "", ...lee("op", {}) };
+  op = { auto: false, sonido: true, avisos: false, pedido: false, pantalla: true, tarea: "", ...lee("op", {}) };
   hechos = lee("hechos", []);
   run = lee("run", null);
   if (!run || !Number.isInteger(run.i) || !(run.dur > 0)) run = nuevo(0);
@@ -45,7 +45,7 @@ const notifica = async texto => {
   if (!op.avisos || !("Notification" in window) || Notification.permission !== "granted") return;
   try {
     const r = await navigator.serviceWorker?.getRegistration();
-    r ? await r.showNotification("Pomodoro", { body: texto, tag: "pomodoro", icon: "icon-192.png" }) : new Notification("Pomodoro", { body: texto });
+    r ? await r.showNotification("Pomodoro", { body: texto, tag: "pomodoro", icon: "icon-192.png", renotify: true, requireInteraction: true, vibrate: [400, 150, 400] }) : new Notification("Pomodoro", { body: texto });
   } catch { /* el navegador no lo permite */ }
 };
 let bloqueo = null;
@@ -56,6 +56,63 @@ const pantalla = async () => {
   try { bloqueo = await navigator.wakeLock?.request("screen"); } catch { bloqueo = null; }
 };
 const avisa = (texto, ...botones) => { $("aviso").hidden = !texto; $("aviso").replaceChildren(...(texto ? [h("p", {}, texto), ...botones] : [])); };
+
+// El permiso se pide al empezar el primer bloque, que es cuando se entiende para qué sirve.
+const pide = async () => {
+  if (op.pedido) return;
+  op.pedido = true; pon("op", op);
+  if (!("Notification" in window)) return avisa("Para que el aviso salte fuera de esta página en el iPhone o iPad, ábrela en Safari y usa Compartir, Añadir a pantalla de inicio.");
+  const p = Notification.permission === "default" ? await Notification.requestPermission().catch(() => "denied") : Notification.permission;
+  op.avisos = p === "granted"; pon("op", op);
+  if (p !== "granted") avisa("Sin notificaciones, el aviso saldrá solo en esta página. Puedes activarlas más abajo.");
+  pinta();
+};
+
+/* Alarma: la pantalla entera con el borde en rojo y lo que ha pasado desde el final */
+let alarma = null, timbre;
+const icono = document.querySelector('link[rel="icon"]');
+const ROJO = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#d4001f"/><rect x="13" y="6" width="6" height="13" rx="3" fill="#fff"/><circle cx="16" cy="24" r="3.2" fill="#fff"/></svg>');
+const llama = () => { if (op.sonido) suena(); try { navigator.vibrate?.([400, 150, 400]); } catch { /* sin vibración */ } };
+const calla = () => {
+  clearInterval(timbre); alarma = null; icono.href = "icon.svg";
+  if ($("alarma").open) $("alarma").close();
+  try { navigator.vibrate?.(0); } catch { /* sin vibración */ }
+  navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications?.({ tag: "pomodoro" })).then(l => l?.forEach(n => n.close())).catch(() => {});
+  if (run) pinta();
+};
+const alerta = (a, callada) => {
+  clearInterval(timbre); alarma = a; icono.href = ROJO;
+  $("atit").textContent = a.titulo; $("atxt").textContent = a.texto; $("asig").textContent = a.boton;
+  $("amas").hidden = $("apara").hidden = !a.previo;
+  if (!$("alarma").open) $("alarma").showModal();
+  if (callada) return;
+  llama();
+  // Insiste cada 5 segundos durante un minuto; el borde sigue hasta que se atiende.
+  let n = 0; timbre = setInterval(() => { ++n >= 12 ? clearInterval(timbre) : llama(); }, 5000);
+};
+const destella = () => { $("mecha").classList.add("entera"); setTimeout(() => { $("mecha").classList.remove("entera"); pulso(); }, 8000); };
+
+/* Ventana flotante: queda por encima de los apuntes (Chrome y Edge de escritorio) */
+let mini = null;
+const flota = async () => {
+  if (mini) return mini.close();
+  const w = await documentPictureInPicture.requestWindow({ width: 300, height: 180 });
+  w.document.documentElement.lang = "es";
+  w.document.head.append(...[...document.querySelectorAll('link[rel="stylesheet"]')].map(l => l.cloneNode()));
+  w.document.body.className = "mini";
+  w.document.body.append(h("div", { class: "lleno" }), h("p", { class: "mfase" }), h("p", { class: "mreloj" }), h("button", { onclick: () => alarma ? $("asig").click() : marcha() }));
+  w.addEventListener("pagehide", () => { mini = null; $("flota").textContent = "Ventana flotante"; });
+  mini = w; $("flota").textContent = "Cerrar flotante"; pinta();
+};
+const pintaMini = (p, txt, t) => {
+  if (!mini) return;
+  const b = mini.document.body, q = s => b.querySelector(s);
+  b.dataset.tipo = t; b.classList.toggle("fin", !!alarma);
+  q(".lleno").style.transform = "scaleX(" + (alarma ? 0 : p) + ")";
+  q(".mfase").textContent = alarma ? alarma.titulo : NOMBRE[t];
+  q(".mreloj").textContent = alarma ? "+" + reloj(Date.now() - alarma.t) : txt;
+  q("button").textContent = alarma ? alarma.boton : $("marcha").textContent;
+};
 
 /* Marcha */
 const apunta = (ms, t) => {
@@ -85,7 +142,7 @@ const pasa = (t, arranca) => {
 };
 const termina = () => {
   // Otra pestaña puede haberlo cerrado ya: se relee antes de apuntar nada.
-  const mio = run; carga();
+  const mio = run, previo0 = { ...run }; carga();
   if (run.fin !== mio.fin || !run.fin || run.fin > Date.now()) return pinta();
   const t = run.fin, tarde = Date.now() - t > MIN;
   const min = Math.round(run.dur / MIN);
@@ -93,16 +150,22 @@ const termina = () => {
   const { era, ultimo } = pasa(t, op.auto && !tarde);
   const sig = tipo(run.i, cfg);
   const texto = ultimo ? "Sesión terminada." : era === "foco" ? "Bloque de " + min + " min hecho. Toca descansar " + minutos(run.i, cfg) + " min." : "Se acabó el descanso. Toca un bloque de " + cfg.foco + " min.";
-  if (op.sonido && !tarde) suena();
   if (!tarde) notifica(texto);
   const previo = (tarde ? "Terminó a las " + hora(t) + ", mientras no estabas. " : "") + texto;
   era === "foco" && min === cfg.foco ? pregunta(previo) : avisa(previo);
-  if (sig === "foco" && !run.fin && !ultimo) $("marcha").focus({ preventScroll: true });
+  if (run.fin) { llama(); destella(); } else if (Date.now() - t < 180 * MIN) {
+    const hoy = hechos.filter(x => new Date(x.at).toDateString() === new Date().toDateString()).reduce((s, x) => s + x.min, 0);
+    alerta({
+      t, previo: previo0, titulo: ultimo ? "Sesión terminada" : era === "foco" ? "¡Tiempo!" : "Se acabó el descanso",
+      texto: ultimo ? "Hoy llevas " + duracion(hoy) + " de concentración." : era === "foco" ? "Suelta el boli. Has hecho " + min + " minutos" + (op.tarea.trim() ? " de «" + op.tarea.trim() + "»." : ".") : "Toca " + (op.tarea.trim() ? "«" + op.tarea.trim() + "»" : "concentrarse") + ", " + cfg.foco + " minutos.",
+      boton: ultimo ? "Terminar" : sig === "foco" ? "Empezar bloque" : "Descansar " + minutos(run.i, cfg) + " min", sigue: !ultimo,
+    }, tarde);
+  }
   pinta();
 };
 const marcha = () => {
   prepara();
-  if (run.fin) { run.queda = Math.max(1000, queda()); run.fin = null; } else { run.fin = Date.now() + run.queda; avisa(""); }
+  if (run.fin) { run.queda = Math.max(1000, queda()); run.fin = null; } else { run.fin = Date.now() + run.queda; if (tipo(run.i, cfg) === "foco") avisa(""); pide(); }
   guarda(); pinta();
 };
 const suma = n => {
@@ -131,7 +194,16 @@ const pulso = () => {
   const p = Math.min(1, Math.max(0, 1 - q / run.dur));
   $("lleno").style.transform = "scaleX(" + p + ")";
   document.querySelector(".ya i")?.style.setProperty("--p", p);
-  document.title = sinEmpezar() ? "Pomodoro a tu medida" : txt + " " + NOMBRE[t] + (run.fin ? "" : " (en pausa)");
+  // Último minuto: la mecha recorre el borde de la pantalla y se cierra al acabar.
+  const tramo = Math.min(MIN, run.dur / 2), arde = !!run.fin && q <= tramo, m = $("mecha");
+  m.toggleAttribute("hidden", !arde && !m.classList.contains("entera"));
+  m.style.setProperty("--o", arde ? 100 * q / tramo : 100);
+  pintaMini(p, txt, t);
+  if (alarma) {
+    const pasa = "+" + reloj(Date.now() - alarma.t);
+    $("apas").textContent = pasa; $("apas").classList.toggle("tres", pasa.length > 6);
+    document.title = Math.floor(Date.now() / 1000) % 2 ? alarma.titulo : pasa + " " + alarma.titulo;
+  } else document.title = sinEmpezar() ? "Pomodoro a tu medida" : txt + " " + NOMBRE[t] + (run.fin ? "" : " (en pausa)");
   document.querySelectorAll("[data-suma]").forEach(b => { b.disabled = q + b.dataset.suma * MIN < 1000; });
   horas();
 };
@@ -139,7 +211,7 @@ const pulso = () => {
 let sello = "";
 const horas = () => {
   const L = tramos(cfg, run.i), ini = Date.now() + queda() - run.dur;
-  const nuevoSello = JSON.stringify([cfg, run.i, run.dur, Math.floor(ini / 5000)]);
+  const nuevoSello = JSON.stringify([cfg, run.i, run.dur, sinEmpezar(), Math.floor(ini / 5000)]);
   if (sello === nuevoSello) return;
   sello = nuevoSello;
   let t = ini, previa = -99;
@@ -217,7 +289,18 @@ $("avisos").onchange = async e => {
   }
   guarda(); pinta();
 };
-$("prueba").onclick = () => { prepara(); suena(); };
+$("prueba").onclick = () => { prepara(); notifica("Así te avisaré al terminar."); alerta({ t: Date.now(), titulo: "¡Tiempo!", texto: "Esto es una prueba. Tu reloj sigue como estaba.", boton: "Entendido" }); pulso(); };
+$("asig").onclick = () => { const sigue = alarma?.sigue; calla(); if (sigue && !run.fin) marcha(); };
+$("apara").onclick = calla;
+$("alarma").addEventListener("close", () => { if (alarma) calla(); });
+// Cinco minutos más: se deshace el final y el bloque sigue. Se volverá a apuntar entero al acabar.
+$("amas").onclick = () => {
+  const { previo, t } = alarma;
+  hechos = lee("hechos", []).filter(x => x.at !== t); pon("hechos", hechos);
+  run = { ...previo, dur: previo.dur + 5 * MIN, queda: 5 * MIN, fin: Date.now() + 5 * MIN, tocado: true };
+  prepara(); avisa(""); guarda(); calla();
+};
+if ("documentPictureInPicture" in window) { $("flota").hidden = false; $("flota").onclick = () => flota().catch(() => avisa("El navegador no ha dejado abrir la ventana flotante.")); }
 // Si uno más se pasa por poco, se dice: a menudo compensa.
 const resto = (min, n) => {
   if (n >= LIMITES.bloques[1]) return "";
@@ -247,7 +330,7 @@ addEventListener("keydown", e => {
   if (e.key !== " " || e.ctrlKey || e.altKey || e.metaKey || /INPUT|BUTTON|A/.test(document.activeElement?.tagName)) return;
   e.preventDefault(); marcha();
 });
-addEventListener("storage", e => { if (e.key?.startsWith("pomo-")) { carga(); pinta(); } });
+addEventListener("storage", e => { if (e.key?.startsWith("pomo-")) { carga(); if (alarma?.previo && run.fin) calla(); pinta(); } });
 document.addEventListener("visibilitychange", () => { pantalla(); pulso(); });
 
 carga(); pinta();
